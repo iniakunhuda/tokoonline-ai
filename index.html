@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TokoHuda - Toko WebMCP</title>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      padding: 2rem;
+    }
+    /* ── Header ── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; }
+    header h1 span { color: #6c47ff; }
+    /* ── Agent badge ── */
+    .agent-badge {
+      font-size: 0.75rem;
+      background: #eef;
+      border: 1px solid #6c47ff;
+      color: #6c47ff;
+      padding: 0.35rem 0.75rem;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    /* ── Cart button ── */
+    #cart-btn {
+      background: #6c47ff;
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    /* ── Product grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.25rem;
+      border: 1px solid #e0e0e5;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .card.sold-out { opacity: 0.55; }
+    .card-brand   { font-size: 0.7rem; text-transform: uppercase;
+                    letter-spacing: .08em; color: #6c47ff; }
+    .card-name    { font-weight: 700; font-size: 0.95rem; line-height: 1.3; }
+    .card-desc    { font-size: 0.78rem; color: #666; line-height: 1.5; flex: 1; }
+    .card-footer  { display: flex; justify-content: space-between;
+                    align-items: center; margin-top: auto; }
+    .card-price   { font-weight: 700; font-size: 1.1rem; }
+    .badge        { font-size: 0.65rem; padding: 0.2rem 0.5rem;
+                    border-radius: 4px; font-weight: 600; }
+    .badge.in     { background: #dcfce7; color: #16a34a; }
+    .badge.out    { background: #fee2e2; color: #dc2626; }
+    .stepper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .step-btn {
+      width: 34px; height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: #6c47ff; color: #fff;
+      font-size: 1.1rem; font-weight: 700;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .step-btn:hover:not(:disabled) { background: #5a38e0; }
+    .step-btn:disabled { background: #f0f0f0; color: #aaa; cursor: not-allowed; }
+    .qty { min-width: 30px; text-align: center; font-weight: 700; font-size: 0.95rem; }
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 140px; right: 1.5rem;
+      background: #1d1d1f; color: #fff;
+      padding: 0.75rem 1.2rem; border-radius: 10px;
+      font-size: 0.875rem; opacity: 0;
+      transition: opacity .25s; pointer-events: none;
+      z-index: 200;
+    }
+    #toast.show { opacity: 1; }
+    /* ── Cart drawer ── */
+    #overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.4); z-index: 100;
+    }
+    #overlay.open { display: block; }
+    #drawer {
+      position: fixed; top: 0; right: 0;
+      width: 320px; height: 100vh;
+      background: #fff; border-left: 1px solid #e0e0e5;
+      padding: 1.5rem; overflow-y: auto;
+      z-index: 101;
+      transform: translateX(100%);
+      transition: transform .3s;
+    }
+    #drawer.open { transform: translateX(0); }
+    #drawer h2  { font-size: 1.1rem; margin-bottom: 1rem; }
+    .ci         { display: flex; gap: .75rem; align-items: center;
+                  padding: .6rem 0; border-bottom: 1px solid #f0f0f0; }
+    .ci-info    { flex: 1; font-size: .85rem; }
+    .ci-name    { font-weight: 600; }
+    .ci-price   { color: #666; font-size: .78rem; }
+    .ci-remove  { background: none; border: none; color: #aaa;
+                  cursor: pointer; font-size: .9rem; }
+    .ci-remove:hover { color: #dc2626; }
+    #cart-total { margin-top: 1rem; font-weight: 700; font-size: 1rem; }
+    #checkout-btn {
+      display: block; width: 100%; margin-top: .75rem;
+      padding: .75rem; background: #6c47ff; color: #fff;
+      border: none; border-radius: 10px; font-weight: 700;
+      font-size: .95rem; cursor: pointer; text-align: center;
+    }
+    /* ── MCP log ── */
+    #log-wrap {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #1d1d1f; color: #aaa;
+      padding: .6rem 2rem;
+      font-family: monospace; font-size: .72rem;
+      max-height: 120px; overflow-y: auto;
+      z-index: 50;
+    }
+    #log-wrap strong { color: #a78bfa; margin-right: .75rem; }
+    #log li { padding: .1rem 0; }
+    body { padding-bottom: 150px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Toko<span>Huda</span></h1>
+  <div class="agent-badge"><div class="dot"></div> WebMCP · 4 tools active</div>
+  <button id="cart-btn" onclick="openCart()">🛒 Keranjang (<span id="count">0</span>)</button>
+</header>
+<div class="grid" id="grid"></div>
+<!-- Toast -->
+<div id="toast"></div>
+<!-- Cart drawer -->
+<div id="overlay" onclick="closeCart()"></div>
+<div id="drawer">
+  <h2>🛒 Keranjang Kamu</h2>
+  <ul id="cart-list" style="list-style:none"></ul>
+  <p id="cart-empty" style="color:#aaa;font-size:.85rem">Keranjangmu masih kosong.</p>
+  <div id="cart-total" style="display:none"></div>
+  <button id="checkout-btn" style="display:none"
+    onclick="goToCheckout()">
+    Checkout →
+  </button>
+</div>
+<!-- MCP Activity Log -->
+<div id="log-wrap">
+  <strong>⚡ WebMCP Log</strong>
+  <ul id="log"><li style="color:#555">Menunggu panggilan tool…</li></ul>
+</div>
+<script type="module">
+// ─────────────────────────────────────────────────────────────
+//  STEP A - Product data
+// ─────────────────────────────────────────────────────────────
+const PRODUCTS = [
+  { id: 1,  name: 'Earbud QCY T13', brand: 'QCY', category: 'earbuds', price: 299000, in_stock: true, desc: 'TWS ringan dengan Bluetooth 5.3 dan total baterai 30 jam.' },
+  { id: 2,  name: 'Earbud Basisus Encok W09', brand: 'Baseus', category: 'earbuds', price: 349000, in_stock: true, desc: 'Earbud semi-in-ear nyaris tanpa bobot, kontrol sentuh.' },
+  { id: 3,  name: 'Earbud Haylou GT7 Neo', brand: 'Haylou', category: 'earbuds', price: 329000, in_stock: false, desc: 'Mode game latensi rendah dan pengisian USB-C.' },
+  { id: 4,  name: 'Earbud Realme Buds T300', brand: 'Realme', category: 'earbuds', price: 599000, in_stock: true, desc: 'ANC 30dB, suara bass berani, cas cepat 10 menit.' },
+  { id: 5,  name: 'Speaker Bluetooth Xiaomi Sound Pocket', brand: 'Xiaomi', category: 'speaker', price: 299000, in_stock: true, desc: 'Speaker kantong super ringkas, tahan cipratan air.' },
+  { id: 6,  name: 'Speaker JBL Go 4', brand: 'JBL', category: 'speaker', price: 649000, in_stock: true, desc: 'Suara JBL Pro Signature dalam bodi ultra portabel.' },
+  { id: 7,  name: 'Speaker Anker Soundcore Mini 3', brand: 'Anker', category: 'speaker', price: 599000, in_stock: false, desc: 'BassUp, 15 jam main, bisa dipasangkan dua unit.' },
+  { id: 8,  name: 'Powerbank Anker 10.000mAh', brand: 'Anker', category: 'powerbank', price: 549000, in_stock: true, desc: 'Pengisian 22.5W, dua port, aman untuk iPhone & Android.' },
+  { id: 9,  name: 'Powerbank Baseus 20.000mAh', brand: 'Baseus', category: 'powerbank', price: 799000, in_stock: true, desc: 'Kapasitas gede, layar digital, cas laptop 65W via PD.' },
+  { id: 10, name: 'Charger GaN Anker 65W', brand: 'Anker', category: 'charger', price: 649000, in_stock: true, desc: 'Tiga port GaN compact, cas laptop dan HP sekaligus.' },
+  { id: 11, name: 'Charger Baseus 30W Mini', brand: 'Baseus', category: 'charger', price: 379000, in_stock: true, desc: 'Adaptor USB-C mungil dengan dukungan PD 3.0.' },
+  { id: 12, name: 'Kabel USB-C Baseus 100W', brand: 'Baseus', category: 'kabel', price: 329000, in_stock: false, desc: 'Kabel kvintuple berlapis, transfer 5Gbps, tahan bengkok.' },
+  { id: 13, name: 'Mouse Logitech M330 Silent', brand: 'Logitech', category: 'mouse', price: 399000, in_stock: true, desc: 'Klik 90% lebih senyap, baterai tahan 24 bulan.' },
+  { id: 14, name: 'Mouse Wireless Logitech Signature M650', brand: 'Logitech', category: 'mouse', price: 599000, in_stock: true, desc: 'Ergonomis multi-perangkat dengan SmartWheel senyap.' },
+  { id: 15, name: 'Keyboard Logitech K380 Multi-Device', brand: 'Logitech', category: 'keyboard', price: 799000, in_stock: true, desc: 'Sambung 3 perangkat sekaligus, ringan untuk traveling.' },
+  { id: 16, name: 'Keyboard Mekanik Aula F75', brand: 'Aula', category: 'keyboard', price: 1499000, in_stock: true, desc: 'Gasket-mount 75%, hot-swap, tiga mode koneksi.' },
+  { id: 17, name: 'Mikrofon USB Fifine K669B', brand: 'Fifine', category: 'mikrofon', price: 899000, in_stock: true, desc: 'Kondenser untuk podcast & streaming, gain di bodi.' },
+  { id: 18, name: 'Webcam Logitech C270 HD', brand: 'Logitech', category: 'webcam', price: 499000, in_stock: false, desc: 'HD 720p dengan mikrofon bawaan, plug and play.' },
+  { id: 19, name: 'Smartwatch Xiaomi Redmi Watch 5 Lite', brand: 'Xiaomi', category: 'smartwatch', price: 1299000, in_stock: true, desc: 'Layar AMOLED 1.96 inci, GPS, 150+ mode olahraga.' },
+  { id: 20, name: 'Smartband Xiaomi Smart Band 9', brand: 'Xiaomi', category: 'smartwatch', price: 699000, in_stock: true, desc: 'Pelacak kebugaran ringkas dengan baterai 21 hari.' },
+  { id: 21, name: 'Flashdisk SanDisk Ultra 128GB', brand: 'SanDisk', category: 'storage', price: 329000, in_stock: true, desc: 'Transfer hingga 130MB/detik, port USB 3.0.' },
+  { id: 22, name: 'SSD Eksternal PNY 480GB', brand: 'PNY', category: 'storage', price: 1799000, in_stock: false, desc: 'SSD portable super cepat, bodi almunium shockproof.' },
+  { id: 23, name: 'Router WiFi TP-Link Archer C6', brand: 'TP-Link', category: 'router', price: 649000, in_stock: true, desc: 'AC1200 dual-band, empat antena, mencakup rumah besar.' },
+];
+// ─────────────────────────────────────────────────────────────
+//  STEP B - localStorage cart helpers
+// ─────────────────────────────────────────────────────────────
+const rp = n => 'Rp' + n.toLocaleString('id-ID');
+function getCart() {
+  try { return JSON.parse(localStorage.getItem('wm_cart') || '[]'); }
+  catch { return []; }
+}
+function saveCart(cart) {
+  localStorage.setItem('wm_cart', JSON.stringify(cart));
+}
+function cartCount() {
+  return getCart().reduce((sum, i) => sum + i.qty, 0);
+}
+function cartTotal() {
+  return getCart().reduce((sum, i) => {
+    const p = PRODUCTS.find(x => x.id === i.product_id);
+    return sum + (p ? p.price * i.qty : 0);
+  }, 0);
+}
+// ─────────────────────────────────────────────────────────────
+//  STEP C - Render helpers
+// ─────────────────────────────────────────────────────────────
+function renderGrid(products) {
+  const cart = getCart();
+  document.getElementById('grid').innerHTML = products.map(p => {
+    const item = cart.find(i => i.product_id === p.id);
+    const qty  = item ? item.qty : 0;
+    return `
+      <div class="card ${p.in_stock ? '' : 'sold-out'}">
+        <div class="card-brand">${p.brand}</div>
+        <div class="card-name">${p.name}</div>
+        <div class="card-desc">${p.desc}</div>
+        <div class="card-footer">
+          <span class="card-price">${rp(p.price)}</span>
+          <span class="badge ${p.in_stock ? 'in' : 'out'}">
+            ${p.in_stock ? 'Tersedia' : 'Stok Habis'}
+          </span>
+        </div>
+        <div class="stepper">
+          <button class="step-btn" onclick="changeQty(${p.id},-1)"
+            ${(qty === 0 || !p.in_stock) ? 'disabled' : ''}>−</button>
+          <span class="qty">${qty}</span>
+          <button class="step-btn" onclick="changeQty(${p.id},1)"
+            ${!p.in_stock ? 'disabled' : ''}>+</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+function renderCart() {
+  const cart = getCart();
+  const list  = document.getElementById('cart-list');
+  const empty = document.getElementById('cart-empty');
+  const total = document.getElementById('cart-total');
+  const btn   = document.getElementById('checkout-btn');
+  document.getElementById('count').textContent = cartCount();
+  if (!cart.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    total.style.display = 'none';
+    btn.style.display   = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  total.style.display = 'block';
+  btn.style.display   = 'block';
+  total.textContent   = `Total: ${rp(cartTotal())}`;
+  list.innerHTML = cart.map(item => {
+    const p = PRODUCTS.find(x => x.id === item.product_id);
+    if (!p) return '';
+    return `
+      <li class="ci">
+        <div class="ci-info">
+          <div class="ci-name">${p.name}</div>
+          <div class="ci-price">${rp(p.price)} × ${item.qty}</div>
+        </div>
+        <button class="ci-remove" onclick="removeItem(${p.id})">✕</button>
+      </li>`;
+  }).join('');
+}
+// ─────────────────────────────────────────────────────────────
+//  STEP D - Core cart action (used by both UI and tools)
+// ─────────────────────────────────────────────────────────────
+window.addToCart = function(product_id, qty = 1) {
+  const product = PRODUCTS.find(p => p.id === product_id);
+  if (!product)          return { success: false, error: 'Product not found' };
+  if (!product.in_stock) return { success: false, error: 'Product is out of stock' };
+  const cart     = getCart();
+  const existing = cart.find(i => i.product_id === product_id);
+  if (existing) { existing.qty += qty; }
+  else          { cart.push({ product_id, qty }); }
+  saveCart(cart);
+  renderGrid(PRODUCTS);   // refresh "✓ In Cart" state
+  renderCart();
+  showToast(`✅ ${product.name} added to cart`);
+  return { success: true, product_name: product.name, cart_count: cartCount() };
+};
+window.removeItem = function(product_id) {
+  saveCart(getCart().filter(i => i.product_id !== product_id));
+  renderGrid(PRODUCTS);
+  renderCart();
+};
+window.changeQty = function(product_id, delta) {
+  const cart = getCart();
+  const item = cart.find(i => i.product_id === product_id);
+  if (!item) {
+    if (delta > 0) addToCart(product_id, 1);   // jalur + pertama kali → toast & render via addToCart
+    return;
+  }
+  item.qty += delta;
+  if (item.qty <= 0) saveCart(cart.filter(i => i.product_id !== product_id));
+  else               saveCart(cart);
+  renderGrid(PRODUCTS);
+  renderCart();
+};
+// ─────────────────────────────────────────────────────────────
+//  STEP E - Toast & drawer
+// ─────────────────────────────────────────────────────────────
+let toastTimer;
+window.showToast = function(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+};
+window.openCart  = () => {
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+};
+window.goToCheckout = function() {
+  if (!getCart().length) { showToast('🛒 Cart masih kosong'); return false; }
+  location.href = 'checkout.html';
+  return true;
+};
+window.closeCart = () => {
+  document.getElementById('overlay').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+};
+// ─────────────────────────────────────────────────────────────
+//  STEP F - MCP activity log
+// ─────────────────────────────────────────────────────────────
+function mcpLog(toolName, detail = '') {
+  const log  = document.getElementById('log');
+  const time = new Date().toLocaleTimeString('en-GB');
+  if (log.children[0]?.textContent.includes('Waiting')) log.innerHTML = '';
+  const li = document.createElement('li');
+  li.innerHTML = `<strong>${toolName}</strong>${detail}`;
+  log.appendChild(li);
+  log.scrollTop = log.scrollHeight;
+}
+// ─────────────────────────────────────────────────────────────
+//  STEP G - WebMCP Tool Registration (document.modelContext)
+// ─────────────────────────────────────────────────────────────
+if (!('modelContext' in document)) {
+  console.warn('WebMCP not available — document.modelContext not found');
+} else {
+
+  // ── Tool 1: list_products ───────────────────────────────────
+  document.modelContext.registerTool({
+    name: 'list_products',
+    description: 'Mengembalikan katalog produk lengkap dalam bentuk array JSON: id, name, brand, category, price, in_stock, dan desc.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    execute: async () => {
+      mcpLog('list_products', `→ returned ${PRODUCTS.length} products`);
+      return {
+        type: 'text',
+        text: JSON.stringify({ success: true, products: PRODUCTS })
+      };
+    }
+  });
+
+  // ── Tool 2: filter_products ─────────────────────────────────
+  document.modelContext.registerTool({
+    name: 'filter_products',
+    description: 'Filter products by category, maximum price, and/or stock availability. Updates the visible product grid.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        category: {
+          type: 'string',
+          enum: ['earbuds', 'speaker', 'powerbank', 'charger', 'kabel', 'mouse', 'keyboard', 'mikrofon', 'webcam', 'smartwatch', 'storage', 'router'],
+          description: 'Kategori produk untuk difilter.'
+        },
+        max_price: {
+          type: 'number',
+          description: 'Harga maksimum dalam Rupiah (inclusive).'
+        },
+        in_stock: {
+          type: 'boolean',
+          description: 'Jika true, hanya produk yang tersedia.'
+        }
+      }
+    },
+    execute: async ({ category, max_price, in_stock } = {}) => {
+      const result = PRODUCTS.filter(p =>
+        (!category  || p.category === category) &&
+        (!max_price || p.price    <= max_price) &&
+        (in_stock   === undefined || p.in_stock === in_stock)
+      );
+      mcpLog('filter_products',
+        ` cat=${category||'*'} price≤${max_price||'*'} stock=${in_stock??'*'} → ${result.length} results`);
+      renderGrid(result);
+      return {
+        type: 'text',
+        text: JSON.stringify({ success: true, count: result.length, products: result })
+      };
+    }
+  });
+
+  // ── Tool 3: add_to_cart ─────────────────────────────────────
+  document.modelContext.registerTool({
+    name: 'add_to_cart',
+    description: 'Menambahkan produk ke keranjang berdasarkan product_id. Keranjang tersimpan di localStorage.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id'],
+      properties: {
+        product_id: {
+          type: 'integer',
+          description: 'ID produk yang akan ditambahkan (dari list_products atau filter_products).'
+        },
+        qty: {
+          type: 'integer',
+          description: 'Jumlah yang ditambahkan. Default 1.',
+          minimum: 1,
+          maximum: 99
+        }
+      }
+    },
+    execute: async ({ product_id, qty = 1 } = {}) => {
+      mcpLog('add_to_cart', ` product_id=${product_id} qty=${qty}`);
+      const result = window.addToCart(product_id, qty);
+      return {
+        type: 'text',
+        text: JSON.stringify(result)
+      };
+    }
+  });
+
+  // ── Tool 4: checkout ─────────────────────────────────────────
+  document.modelContext.registerTool({
+    name: 'checkout',
+    description: 'Selesaikan pembelian: validasi cart lalu redirect browser ke halaman checkout.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    execute: async () => {
+      mcpLog('checkout', '→ redirect ke halaman checkout');
+      const ok = window.goToCheckout();
+      return {
+        type: 'text',
+        text: JSON.stringify(ok
+          ? { success: true, message: 'Redirect ke halaman checkout' }
+          : { success: false, error: 'Keranjang kosong, tidak ada yang bisa di-checkout' })
+      };
+    }
+  });
+
+  console.log('%c⚡ TokoHuda WebMCP Store', 'font-size:14px;color:#6c47ff;font-weight:bold');
+  console.log('4 tool terdaftar via document.modelContext');
+}
+// ─────────────────────────────────────────────────────────────
+//  STEP H - Init
+// ─────────────────────────────────────────────────────────────
+renderGrid(PRODUCTS);
+renderCart();
+console.log('%c⚡ TokoHuda WebMCP Store', 'font-size:14px;color:#6c47ff;font-weight:bold');
+console.log('4 tool terdaftar: list_products, filter_products, add_to_cart, checkout');
+console.log('Buka ekstensi WebMCP Inspector untuk mencobanya.');
+</script>
+</body>
+</html>

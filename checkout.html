@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout - TokoHuda</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      padding: 2rem;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; }
+    header h1 span { color: #6c47ff; }
+    .agent-badge {
+      font-size: 0.75rem;
+      background: #eef;
+      border: 1px solid #6c47ff;
+      color: #6c47ff;
+      padding: 0.35rem 0.75rem;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .checkout-wrap {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 1.5rem;
+      max-width: 900px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    @media (max-width: 720px) { .checkout-wrap { grid-template-columns: 1fr; } }
+    .panel {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      border: 1px solid #e0e0e5;
+    }
+    .panel h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+    .field { margin-bottom: 1rem; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #444;
+      margin-bottom: 0.35rem;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #d5d5dc;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fafafa;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: 2px solid #6c47ff33;
+      border-color: #6c47ff;
+    }
+    .ci {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.85rem;
+    }
+    .ci-name { font-weight: 600; }
+    .ci-sub  { color: #666; font-size: 0.78rem; margin-top: 0.15rem; }
+    .ci-price { font-weight: 600; white-space: nowrap; }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: #666;
+      padding: 0.3rem 0;
+    }
+    .summary-row.total {
+      border-top: 1px solid #e0e0e5;
+      margin-top: 0.6rem;
+      padding-top: 0.8rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #1d1d1f;
+    }
+    #place-order {
+      display: block;
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 0.85rem;
+      background: #6c47ff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    #place-order:hover { background: #5a38e0; }
+    .back-link {
+      font-size: 0.85rem;
+      color: #6c47ff;
+      text-decoration: none;
+    }
+    /* Success state */
+    #success {
+      display: none;
+      text-align: center;
+      padding: 3rem 1.5rem;
+      max-width: 480px;
+      margin: 3rem auto;
+      background: #fff;
+      border: 1px solid #e0e0e5;
+      border-radius: 12px;
+    }
+    #success .big { font-size: 3rem; }
+    #success h2 { margin: 1rem 0 0.5rem; }
+    #success p  { color: #666; font-size: 0.9rem; line-height: 1.6; }
+    #success .order-id {
+      display: inline-block;
+      margin: 1rem 0;
+      padding: 0.4rem 1rem;
+      background: #eef;
+      border: 1px dashed #6c47ff;
+      border-radius: 8px;
+      font-family: monospace;
+      color: #6c47ff;
+      font-weight: 700;
+    }
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      background: #1d1d1f; color: #fff;
+      padding: 0.75rem 1.2rem; border-radius: 10px;
+      font-size: 0.875rem; opacity: 0;
+      transition: opacity .25s; pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Toko<span>Huda</span></h1>
+  <div class="agent-badge"><div class="dot"></div> WebMCP · Checkout</div>
+  <a class="back-link" href="index.html">← Kembali ke toko</a>
+</header>
+
+<div id="checkout-view">
+  <div class="checkout-wrap">
+    <!-- Form pengiriman -->
+    <div class="panel">
+      <h2>📦 Data Pengiriman</h2>
+      <form id="order-form">
+        <div class="field">
+          <label for="nama">Nama Lengkap</label>
+          <input id="nama" name="nama" required placeholder="cth. Miftahul Huda">
+        </div>
+        <div class="field">
+          <label for="telepon">No. Telepon / WhatsApp</label>
+          <input id="telepon" name="telepon" type="tel" required placeholder="cth. 0812xxxxxxx">
+        </div>
+        <div class="field">
+          <label for="alamat">Alamat Lengkap</label>
+          <textarea id="alamat" name="alamat" rows="3" required placeholder="Jalan, nomor, kota, kode pos"></textarea>
+        </div>
+        <div class="field">
+          <label for="pembayaran">Metode Pembayaran</label>
+          <select id="pembayaran" name="pembayaran">
+            <option value="transfer">Transfer Bank</option>
+            <option value="qris">QRIS</option>
+            <option value="cod">COD (Bayar di Tempat)</option>
+          </select>
+        </div>
+        <button id="place-order" type="submit">Buat Pesanan</button>
+      </form>
+    </div>
+    <!-- Ringkasan order -->
+    <div class="panel">
+      <h2>🧾 Ringkasan Pesanan</h2>
+      <div id="summary-items"></div>
+      <div class="summary-row"><span>Subtotal</span><span id="subtotal"></span></div>
+      <div class="summary-row"><span>Ongkir</span><span id="shipping"></span></div>
+      <div class="summary-row total"><span>Total</span><span id="total"></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sukses -->
+<div id="success">
+  <div class="big">🎉</div>
+  <h2>Pesanan Berhasil Dibuat!</h2>
+  <div class="order-id" id="order-id"></div>
+  <p>Terima kasih sudah berbelanja di TokoHuda.<br>
+     Ini demo checkout — tidak ada pembayaran sungguhan.</p>
+  <p style="margin-top:1rem"><a class="back-link" href="index.html">← Belanja lagi</a></p>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Data produk (sinkron dengan index.html) ──
+const PRODUCTS = [
+  { id: 1,  name: 'Earbud QCY T13', brand: 'QCY', category: 'earbuds', price: 299000, in_stock: true },
+  { id: 2,  name: 'Earbud Basisus Encok W09', brand: 'Baseus', category: 'earbuds', price: 349000, in_stock: true },
+  { id: 3,  name: 'Earbud Haylou GT7 Neo', brand: 'Haylou', category: 'earbuds', price: 329000, in_stock: false },
+  { id: 4,  name: 'Earbud Realme Buds T300', brand: 'Realme', category: 'earbuds', price: 599000, in_stock: true },
+  { id: 5,  name: 'Speaker Bluetooth Xiaomi Sound Pocket', brand: 'Xiaomi', category: 'speaker', price: 299000, in_stock: true },
+  { id: 6,  name: 'Speaker JBL Go 4', brand: 'JBL', category: 'speaker', price: 649000, in_stock: true },
+  { id: 7,  name: 'Speaker Anker Soundcore Mini 3', brand: 'Anker', category: 'speaker', price: 599000, in_stock: false },
+  { id: 8,  name: 'Powerbank Anker 10.000mAh', brand: 'Anker', category: 'powerbank', price: 549000, in_stock: true },
+  { id: 9,  name: 'Powerbank Baseus 20.000mAh', brand: 'Baseus', category: 'powerbank', price: 799000, in_stock: true },
+  { id: 10, name: 'Charger GaN Anker 65W', brand: 'Anker', category: 'charger', price: 649000, in_stock: true },
+  { id: 11, name: 'Charger Baseus 30W Mini', brand: 'Baseus', category: 'charger', price: 379000, in_stock: true },
+  { id: 12, name: 'Kabel USB-C Baseus 100W', brand: 'Baseus', category: 'kabel', price: 329000, in_stock: false },
+  { id: 13, name: 'Mouse Logitech M330 Silent', brand: 'Logitech', category: 'mouse', price: 399000, in_stock: true },
+  { id: 14, name: 'Mouse Wireless Logitech Signature M650', brand: 'Logitech', category: 'mouse', price: 599000, in_stock: true },
+  { id: 15, name: 'Keyboard Logitech K380 Multi-Device', brand: 'Logitech', category: 'keyboard', price: 799000, in_stock: true },
+  { id: 16, name: 'Keyboard Mekanik Aula F75', brand: 'Aula', category: 'keyboard', price: 1499000, in_stock: true },
+  { id: 17, name: 'Mikrofon USB Fifine K669B', brand: 'Fifine', category: 'mikrofon', price: 899000, in_stock: true },
+  { id: 18, name: 'Webcam Logitech C270 HD', brand: 'Logitech', category: 'webcam', price: 499000, in_stock: false },
+  { id: 19, name: 'Smartwatch Xiaomi Redmi Watch 5 Lite', brand: 'Xiaomi', category: 'smartwatch', price: 1299000, in_stock: true },
+  { id: 20, name: 'Smartband Xiaomi Smart Band 9', brand: 'Xiaomi', category: 'smartwatch', price: 699000, in_stock: true },
+  { id: 21, name: 'Flashdisk SanDisk Ultra 128GB', brand: 'SanDisk', category: 'storage', price: 329000, in_stock: true },
+  { id: 22, name: 'SSD Eksternal PNY 480GB', brand: 'PNY', category: 'storage', price: 1799000, in_stock: false },
+  { id: 23, name: 'Router WiFi TP-Link Archer C6', brand: 'TP-Link', category: 'router', price: 649000, in_stock: true },
+];
+
+const rp = n => 'Rp' + n.toLocaleString('id-ID');
+const ONGKIR = 15000;
+
+function getCart() {
+  try { return JSON.parse(localStorage.getItem('wm_cart') || '[]'); }
+  catch { return []; }
+}
+function cartSubtotal() {
+  return getCart().reduce((sum, i) => {
+    const p = PRODUCTS.find(x => x.id === i.product_id);
+    return sum + (p ? p.price * i.qty : 0);
+  }, 0);
+}
+function renderSummary() {
+  const cart  = getCart();
+  const items = document.getElementById('summary-items');
+  if (!cart.length) {
+    items.innerHTML = '<p style="color:#aaa;font-size:.85rem">Keranjang kosong — <a href="index.html">belanja dulu</a>.</p>';
+    ['subtotal','shipping','total'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('place-order').disabled = true;
+    document.getElementById('place-order').style.background = '#ccc';
+    return;
+  }
+  items.innerHTML = cart.map(item => {
+    const p = PRODUCTS.find(x => x.id === item.product_id);
+    if (!p) return '';
+    return `
+      <div class="ci">
+        <div>
+          <div class="ci-name">${p.name}</div>
+          <div class="ci-sub">${rp(p.price)} × ${item.qty}</div>
+        </div>
+        <div class="ci-price">${rp(p.price * item.qty)}</div>
+      </div>`;
+  }).join('');
+  const sub = cartSubtotal();
+  document.getElementById('subtotal').textContent = rp(sub);
+  document.getElementById('shipping').textContent = rp(ONGKIR);
+  document.getElementById('total').textContent    = rp(sub + ONGKIR);
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+document.getElementById('order-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const cart = getCart();
+  if (!cart.length) { showToast('🛒 Keranjang kosong'); return; }
+  const orderId = 'TH-' + Date.now().toString(36).toUpperCase();
+  localStorage.removeItem('wm_cart');
+  document.getElementById('checkout-view').style.display = 'none';
+  document.getElementById('order-id').textContent = 'Pesanan: ' + orderId;
+  document.getElementById('success').style.display = 'block';
+});
+renderSummary();
+</script>
+</body>
+</html>
