@@ -155,7 +155,7 @@
 <body>
 <header>
   <h1>Toko<span>Huda</span></h1>
-  <div class="agent-badge"><div class="dot"></div> WebMCP · 4 tools active</div>
+  <div class="agent-badge"><div class="dot"></div> ⚡ WebMCP Ready</div>
   <button id="cart-btn" onclick="openCart()">🛒 Keranjang (<span id="count">0</span>)</button>
 </header>
 <div class="grid" id="grid"></div>
@@ -360,127 +360,15 @@ function mcpLog(toolName, detail = '') {
 }
 // ─────────────────────────────────────────────────────────────
 //  STEP G - WebMCP Tool Registration (document.modelContext)
+//  → Daftarkan 4 tool di sini. Ikuti TUTORIAL.md step by step.
 // ─────────────────────────────────────────────────────────────
-if (!('modelContext' in document)) {
-  console.warn('WebMCP not available — document.modelContext not found');
-} else {
-
-  // ── Tool 1: list_products ───────────────────────────────────
-  document.modelContext.registerTool({
-    name: 'list_products',
-    description: 'Mengembalikan katalog produk lengkap dalam bentuk array JSON: id, name, brand, category, price, in_stock, dan desc.',
-    inputSchema: {
-      type: 'object',
-      properties: {}
-    },
-    execute: async () => {
-      mcpLog('list_products', `→ returned ${PRODUCTS.length} products`);
-      return {
-        type: 'text',
-        text: JSON.stringify({ success: true, products: PRODUCTS })
-      };
-    }
-  });
-
-  // ── Tool 2: filter_products ─────────────────────────────────
-  document.modelContext.registerTool({
-    name: 'filter_products',
-    description: 'Filter products by category, maximum price, and/or stock availability. Updates the visible product grid.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        category: {
-          type: 'string',
-          enum: ['earbuds', 'speaker', 'powerbank', 'charger', 'kabel', 'mouse', 'keyboard', 'mikrofon', 'webcam', 'smartwatch', 'storage', 'router'],
-          description: 'Kategori produk untuk difilter.'
-        },
-        max_price: {
-          type: 'number',
-          description: 'Harga maksimum dalam Rupiah (inclusive).'
-        },
-        in_stock: {
-          type: 'boolean',
-          description: 'Jika true, hanya produk yang tersedia.'
-        }
-      }
-    },
-    execute: async ({ category, max_price, in_stock } = {}) => {
-      const result = PRODUCTS.filter(p =>
-        (!category  || p.category === category) &&
-        (!max_price || p.price    <= max_price) &&
-        (in_stock   === undefined || p.in_stock === in_stock)
-      );
-      mcpLog('filter_products',
-        ` cat=${category||'*'} price≤${max_price||'*'} stock=${in_stock??'*'} → ${result.length} results`);
-      renderGrid(result);
-      return {
-        type: 'text',
-        text: JSON.stringify({ success: true, count: result.length, products: result })
-      };
-    }
-  });
-
-  // ── Tool 3: add_to_cart ─────────────────────────────────────
-  document.modelContext.registerTool({
-    name: 'add_to_cart',
-    description: 'Menambahkan produk ke keranjang berdasarkan product_id. Keranjang tersimpan di localStorage.',
-    inputSchema: {
-      type: 'object',
-      required: ['product_id'],
-      properties: {
-        product_id: {
-          type: 'integer',
-          description: 'ID produk yang akan ditambahkan (dari list_products atau filter_products).'
-        },
-        qty: {
-          type: 'integer',
-          description: 'Jumlah yang ditambahkan. Default 1.',
-          minimum: 1,
-          maximum: 99
-        }
-      }
-    },
-    execute: async ({ product_id, qty = 1 } = {}) => {
-      mcpLog('add_to_cart', ` product_id=${product_id} qty=${qty}`);
-      const result = window.addToCart(product_id, qty);
-      return {
-        type: 'text',
-        text: JSON.stringify(result)
-      };
-    }
-  });
-
-  // ── Tool 4: checkout ─────────────────────────────────────────
-  document.modelContext.registerTool({
-    name: 'checkout',
-    description: 'Selesaikan pembelian: validasi cart lalu redirect browser ke halaman checkout.',
-    inputSchema: {
-      type: 'object',
-      properties: {}
-    },
-    execute: async () => {
-      mcpLog('checkout', '→ redirect ke halaman checkout');
-      const ok = window.goToCheckout();
-      return {
-        type: 'text',
-        text: JSON.stringify(ok
-          ? { success: true, message: 'Redirect ke halaman checkout' }
-          : { success: false, error: 'Keranjang kosong, tidak ada yang bisa di-checkout' })
-      };
-    }
-  });
-
-  console.log('%c⚡ TokoHuda WebMCP Store', 'font-size:14px;color:#6c47ff;font-weight:bold');
-  console.log('4 tool terdaftar via document.modelContext');
-}
 // ─────────────────────────────────────────────────────────────
 //  STEP H - Init
 // ─────────────────────────────────────────────────────────────
 renderGrid(PRODUCTS);
 renderCart();
-console.log('%c⚡ TokoHuda WebMCP Store', 'font-size:14px;color:#6c47ff;font-weight:bold');
-console.log('4 tool terdaftar: list_products, filter_products, add_to_cart, checkout');
-console.log('Buka ekstensi WebMCP Inspector untuk mencobanya.');
+console.log('%c⚡ TokoHuda Store', 'font-size:14px;color:#6c47ff;font-weight:bold');
+console.log('Belum ada tool WebMCP — ikuti TUTORIAL.md untuk mendaftarkannya.');
 </script>
 </body>
 </html>
